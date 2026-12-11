@@ -1,0 +1,2889 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Infinite Dungeon - Multiplayer Edition</title>
+
+<!-- PeerJS CDN (실시간 멀티플레이 네트워크) -->
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+<style>
+*{
+    box-sizing:border-box;
+    user-select:none;
+}
+
+html,body{
+    margin:0;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    overscroll-behavior:none;
+    -webkit-tap-highlight-color:transparent;
+    -webkit-touch-callout:none;
+    background:#070707;
+    color:white;
+    font-family:Arial,sans-serif;
+}
+
+/* 1920x1080 고정 스테이지를 창 크기에 맞춰 비율 유지 확대/축소 */
+#game{
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:1920px;
+    height:1080px;
+    transform-origin:center center;
+    transform:translate(-50%,-50%) scale(var(--stageScale,1));
+    overflow:hidden;
+    background:#111;
+}
+
+#side{
+    position:absolute;
+    left:0;
+    top:0;
+    bottom:0;
+    width:285px;
+    min-width:285px;
+    padding:15px;
+    background:rgba(23,23,23,.88);
+    border-right:2px solid #333;
+    z-index:20;
+}
+
+h1{
+    margin:0 0 15px;
+    color:#f5c542;
+}
+
+.stat{
+    margin:8px 0;
+}
+
+.bar{
+    height:15px;
+    background:#333;
+    border-radius:5px;
+    overflow:hidden;
+    margin-top:4px;
+}
+
+.fill{
+    height:100%;
+    width:0%;
+}
+
+#hpBar{background:#e53935}
+#p2HpBar{background:#43a047}
+#dodgeBar{background:#42a5f5}
+#counterBar{background:#f5c542}
+#skillBar{background:#ff7043}
+#chargeBar{background:#ffca28}
+
+.weapon{
+    padding:12px;
+    margin-top:12px;
+    background:#222;
+    border:1px solid #444;
+    border-radius:7px;
+}
+
+.weaponName{
+    font-size:18px;
+    font-weight:bold;
+    margin:5px 0;
+}
+
+.small{
+    color:#aaa;
+    font-size:12px;
+    line-height:1.5;
+}
+
+#log{
+    margin-top:12px;
+    height:150px;
+    overflow:hidden;
+    padding:8px;
+    background:#090909;
+    border:1px solid #333;
+    font-size:12px;
+}
+
+.logLine{
+    margin-bottom:5px;
+}
+
+#canvasWrap{
+    position:absolute;
+    inset:0;
+    overflow:hidden;
+}
+
+canvas{
+    display:block;
+    width:100%;
+    height:100%;
+    background:#111;
+    cursor:crosshair;
+}
+
+#roomText{
+    position:absolute;
+    top:10px;
+    left:50%;
+    transform:translateX(-50%);
+    font-size:22px;
+    font-weight:bold;
+    text-shadow:0 2px 7px black;
+    z-index:5;
+}
+
+#message{
+    position:absolute;
+    top:45px;
+    left:50%;
+    transform:translateX(-50%);
+    font-size:27px;
+    font-weight:bold;
+    text-shadow:0 2px 8px black;
+    pointer-events:none;
+    z-index:5;
+}
+
+#chargeText{
+    position:absolute;
+    bottom:48px;
+    left:50%;
+    transform:translateX(-50%);
+    pointer-events:none;
+}
+
+#controls{
+    position:absolute;
+    bottom:10px;
+    left:50%;
+    transform:translateX(-50%);
+    color:#aaa;
+    font-size:15px;
+    white-space:nowrap;
+}
+
+.overlay{
+    display:none;
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,.9);
+    z-index:100;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+}
+
+.shop{
+    width:480px;
+    padding:25px;
+    background:#1c1c1c;
+    border:2px solid #555;
+    border-radius:12px;
+    text-align:center;
+}
+
+.shop h2{
+    color:#f5c542;
+    font-size:32px;
+}
+
+.shopItem{
+    margin:12px 0;
+    padding:14px;
+    background:#292929;
+    border-radius:7px;
+}
+
+button{
+    padding:10px 20px;
+    margin-top:7px;
+    border:0;
+    border-radius:6px;
+    background:#f5c542;
+    color:#111;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+button:disabled{
+    background:#555;
+    color:#aaa;
+}
+
+#mainMenu{
+    display:flex;
+    background:#080808;
+}
+
+.menuBox{
+    text-align:center;
+    background:#151515;
+    padding:30px;
+    border:2px solid #444;
+    border-radius:15px;
+    box-shadow:0 0 30px rgba(0,0,0,0.8);
+    max-width: 650px;
+}
+
+.menuBox h1{
+    font-size:40px;
+    margin-bottom:10px;
+}
+
+.classGrid {
+    display: flex;
+    gap: 15px;
+    margin: 20px 0;
+    justify-content: center;
+}
+
+.classCard {
+    flex: 1;
+    background: #222;
+    border: 2px solid #444;
+    border-radius: 10px;
+    padding: 15px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.classCard:hover, .classCard.selected {
+    border-color: #f5c542;
+    background: #2a2a1a;
+}
+
+.classCard h3 { margin: 5px 0; color: #f5c542; }
+.classCard p { font-size: 12px; color: #aaa; margin: 5px 0; }
+
+#hiddenClassCard {
+    display: none;
+    background: #3b1443;
+    border-color: #ab47bc;
+}
+
+#hiddenClassCard.selected {
+    border-color: #e040fb;
+    background: #4a1556;
+}
+
+.btnStart{
+    font-size:20px;
+    padding:12px 40px;
+    background:#f5c542;
+    transition:0.2s;
+}
+
+.btnStart:hover{
+    background:#ffe082;
+    transform:scale(1.05);
+}
+
+#cheatNotice {
+    margin-top: 15px;
+    color: #e040fb;
+    font-weight: bold;
+    font-size: 14px;
+    min-height: 20px;
+}
+
+/* 멀티플레이 UI 스타일 */
+.multiBox {
+    margin-top: 15px;
+    padding: 15px;
+    background: #1e1e1e;
+    border: 1px solid #444;
+    border-radius: 8px;
+}
+
+.multiBox input {
+    padding: 8px;
+    width: 120px;
+    text-align: center;
+    font-size: 16px;
+    border-radius: 4px;
+    border: 1px solid #555;
+    background: #111;
+    color: #fff;
+}
+
+/* =========================================================
+   기기 선택 / 모바일 모드
+========================================================= */
+#deviceSelect{
+    z-index:300;
+    background:#070707;
+}
+.deviceBox{ max-width:760px; }
+.deviceBox .classCard{ padding:26px 18px; }
+.deviceBox .classCard h3{ font-size:26px; margin-bottom:10px; }
+.deviceBox .classCard p{ font-size:14px; }
+
+#rotateNotice{
+    display:none;
+    position:fixed;
+    inset:0;
+    z-index:9999;
+    background:#070707;
+    color:#f5c542;
+    font-size:22px;
+    font-weight:bold;
+    text-align:center;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:14px;
+}
+#rotateNotice span{ font-size:64px; }
+
+#touchUI{
+    display:none;
+    position:absolute;
+    inset:0;
+    z-index:30;
+    pointer-events:none;
+}
+#touchUI > *{ pointer-events:auto; touch-action:none; }
+
+#joyZone{
+    position:absolute;
+    left:0; top:80px; bottom:0;
+    width:45%;
+}
+#joyBase{
+    position:absolute;
+    left:150px;
+    top:calc(100% - 140px);
+    width:140px; height:140px;
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:rgba(255,255,255,.08);
+    border:3px solid rgba(255,255,255,.3);
+    opacity:.5;
+    pointer-events:none !important;
+}
+#joyBase.active{ opacity:1; }
+#joyKnob{
+    position:absolute;
+    left:50%; top:50%;
+    width:60px; height:60px;
+    margin:-30px 0 0 -30px;
+    border-radius:50%;
+    background:rgba(255,255,255,.38);
+}
+
+.tbtn{
+    position:absolute;
+    border-radius:50%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    color:#fff;
+    font-size:34px;
+    border:3px solid rgba(255,255,255,.5);
+    background:rgba(255,255,255,.14);
+    text-shadow:0 2px 4px rgba(0,0,0,.7);
+}
+.tbtn span{ font-size:13px; margin-top:2px; font-weight:bold; }
+.tbtn.pressed{ background:rgba(255,255,255,.35); }
+
+#btnAttack{
+    width:160px; height:160px;
+    right:calc(40px + env(safe-area-inset-right, 0px));
+    bottom:36px;
+    background:rgba(229,57,53,.25);
+    border-color:rgba(255,130,110,.85);
+    font-size:44px;
+}
+#atkKnob{
+    position:absolute;
+    left:50%; top:50%;
+    width:62px; height:62px;
+    margin:-31px 0 0 -31px;
+    border-radius:50%;
+    background:rgba(255,255,255,.22);
+    border:2px solid rgba(255,255,255,.5);
+    pointer-events:none;
+}
+#btnDodge{
+    width:96px; height:96px;
+    right:calc(222px + env(safe-area-inset-right, 0px));
+    bottom:40px;
+    background:rgba(66,165,245,.25);
+    border-color:rgba(100,181,246,.9);
+}
+#btnSpecial{
+    width:96px; height:96px;
+    right:calc(80px + env(safe-area-inset-right, 0px));
+    bottom:215px;
+    background:rgba(255,112,67,.2);
+    border-color:rgba(255,138,101,.9);
+}
+#btnSpecial.ready{ box-shadow:0 0 20px 4px #ff7043; background:rgba(255,112,67,.45); }
+
+#weaponBtns{
+    position:absolute;
+    top:8px;
+    right:calc(8px + env(safe-area-inset-right, 0px));
+    display:flex;
+    gap:5px;
+}
+.wbtn{
+    width:46px; height:46px;
+    border-radius:10px;
+    background:rgba(0,0,0,.55);
+    border:2px solid #666;
+    font-size:24px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+.wbtn.on{ border-color:#f5c542; background:rgba(245,197,66,.3); }
+
+/* 모바일: 상태창을 작게 */
+body.mobile #side{
+    width:200px; min-width:200px;
+    padding:8px 10px 8px calc(10px + env(safe-area-inset-left, 0px));
+    font-size:13px;
+    background:rgba(15,15,15,.55);
+    border-right:0;
+    bottom:auto;
+    pointer-events:none;
+}
+body.mobile #side h1,
+body.mobile #log,
+body.mobile #side .pcOnly,
+body.mobile .weapon > div:not(.weaponName){ display:none; }
+body.mobile .stat{ margin:4px 0; }
+body.mobile .bar{ height:8px; margin-top:2px; }
+body.mobile .weapon{ padding:2px 0; margin:2px 0; background:transparent; border:0; }
+body.mobile .weaponName{ font-size:14px; margin:0; }
+body.mobile #controls{ display:none; }
+body.mobile #roomText{ top:62px; left:auto; right:calc(12px + env(safe-area-inset-right, 0px)); transform:none; font-size:16px; }
+body.mobile #message{ top:12px; font-size:22px; }
+body.mobile #chargeText{ bottom:10px; font-size:13px; }
+
+/* 모바일: 메뉴/상점은 스크롤 가능 + 컴팩트 */
+body.mobile .overlay{ overflow-y:auto; justify-content:flex-start; touch-action:pan-y; }
+body.mobile .menuBox, body.mobile .shop{ margin:auto; }
+body.mobile .menuBox{ padding:12px; max-width:760px; }
+body.mobile .menuBox h1{ font-size:24px; margin:0 0 4px; }
+body.mobile .menuBox p{ margin:4px 0; font-size:13px; }
+body.mobile .classGrid{ margin:8px 0; gap:8px; }
+body.mobile .classCard{ padding:8px; }
+body.mobile .classCard p{ font-size:11px; margin:2px 0; }
+body.mobile .multiBox{ margin-top:8px; padding:8px; }
+body.mobile .shop{ width:430px; padding:14px; }
+body.mobile .shop h2{ font-size:22px; margin:0 0 6px; }
+body.mobile .shopItem{ margin:8px 0; padding:10px; }
+body.mobile button{ padding:12px 22px; }
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+<aside id="side">
+
+<h1>⚔️ DUNGEON</h1>
+
+<div class="stat">
+❤️ 1P HP
+<div class="bar">
+<div id="hpBar" class="fill"></div>
+</div>
+<span id="hpText"></span>
+</div>
+
+<div class="stat" id="p2StatBox" style="display:none;">
+💚 2P HP
+<div class="bar">
+<div id="p2HpBar" class="fill"></div>
+</div>
+<span id="p2HpText">0 / 0</span>
+</div>
+
+<div class="stat">
+⚔️ 공격력: <span id="atk"></span>
+</div>
+
+<div class="stat pcOnly">
+🛡️ 방어력: <span id="def"></span>
+</div>
+
+<div class="stat">
+💰 골드: <span id="gold"></span>
+</div>
+
+<div class="stat">
+🚪 스테이지: <span id="room"></span>
+</div>
+
+<div class="stat pcOnly">
+👹 적 강화 단계: <span id="enemyTier"></span>
+</div>
+
+<div class="weapon">
+
+<div>현재 무기</div>
+
+<div id="weaponName" class="weaponName"></div>
+
+<div>
+공격력:
+<span id="weaponAtk"></span> (강화: +<span id="weaponEnhance">0</span>)
+</div>
+
+<div>
+사거리:
+<span id="weaponRange"></span>
+</div>
+
+<div>
+등급:
+<span id="weaponTier"></span>
+</div>
+
+<div class="small">
+무기 교체: 숫자키 1~8<br>
+마우스 좌클릭 = 공격
+</div>
+
+</div>
+
+<div class="stat">
+💨 회피
+<div class="bar">
+<div id="dodgeBar" class="fill"></div>
+</div>
+</div>
+
+<div class="stat">
+⚡ COUNTER
+<div class="bar">
+<div id="counterBar" class="fill"></div>
+</div>
+</div>
+
+<div class="stat">
+🔥 SPECIAL
+<div class="bar">
+<div id="skillBar" class="fill"></div>
+</div>
+<span id="skillText"></span>
+</div>
+
+<div class="stat">
+⚔️ 차징 / 장전
+<div class="bar">
+<div id="chargeBar" class="fill"></div>
+</div>
+</div>
+
+<div id="log"></div>
+
+</aside>
+
+<main id="canvasWrap">
+
+<div id="roomText"></div>
+
+<div id="message"></div>
+
+<div id="chargeText"></div>
+
+<canvas id="canvas" width="1920" height="1080"></canvas>
+
+<div id="controls">
+WASD 이동 | SPACE 회피 | 🖱️ 좌클릭 공격 | 우클릭/R 특수기 | 숫자키(1~8) 무기교체
+</div>
+
+
+<!-- MAIN MENU (JOB SELECT & MULTI) -->
+
+<div id="mainMenu" class="overlay" style="display:flex;">
+
+<div class="menuBox">
+
+<h1>⚔️ 직업 선택</h1>
+
+<p>던전에 도전할 직업을 선택하세요.</p>
+
+<div class="classGrid">
+    <div class="classCard selected" id="card-warrior" onclick="selectClass('warrior')">
+        <h3>⚔️ 전사</h3>
+        <p>기본 무기: 철검</p>
+        <p>체력 +20 / 방어력 +2</p>
+    </div>
+    <div class="classCard" id="card-archer" onclick="selectClass('archer')">
+        <h3>🏹 궁수</h3>
+        <p>기본 무기: 사냥꾼의 활</p>
+        <p>이동속도 +0.5 / 회피쿨 감소</p>
+    </div>
+    <div class="classCard" id="card-gunner" onclick="selectClass('gunner')">
+        <h3>🔫 총잡이</h3>
+        <p>기본 무기: 펌프 샷건</p>
+        <p>공격력 +5</p>
+    </div>
+</div>
+
+<div class="classCard" id="hiddenClassCard" onclick="selectClass('hiddenMaster')">
+    <h3 style="color:#e040fb;">🔮 [히든] 전설의 마도사</h3>
+    <p style="color:#ea80fc;">치트 전용 | 모든 무기 해금 & 스테이지 스킵 가능(&lt;, &gt;)</p>
+</div>
+
+<!-- 멀티플레이 설정 패널 -->
+<div class="multiBox">
+    <h3 style="margin:0 0 8px 0; color:#42a5f5;">🌐 멀티플레이 설정</h3>
+    <div>
+        <button style="background:#42a5f5;" onclick="createMultiRoom()">방 만들기 (HOST)</button>
+        <input type="text" id="joinCode" placeholder="방 코드 6자리" maxlength="6">
+        <button style="background:#66bb6a;" onclick="joinMultiRoom()">참가하기</button>
+    </div>
+    <div id="multiStatus" style="font-size:13px; color:#aaa; margin-top:8px;">싱글 플레이 모드 진행 중</div>
+</div>
+
+<div style="margin-top:15px;">
+    <button class="btnStart" onclick="startGame()">던전 입장</button>
+    <button id="continueButton" class="btnStart" style="display:none; background:#42a5f5; margin-left:10px;" onclick="loadGame()">이어하기</button>
+</div>
+
+<div style="margin-top:10px;">
+    <button style="background:#444; color:#fff; font-size:12px; padding:6px 14px;" onclick="openDeviceSelect()">🖥️📱 기기 변경</button>
+</div>
+
+<div id="cheatNotice"></div>
+<div id="saveNotice" class="small" style="margin-top:8px; min-height:16px;"></div>
+
+</div>
+
+</div>
+
+
+<!-- SHOP -->
+
+<div id="shopOverlay" class="overlay">
+
+<div class="shop">
+
+<h2>🏪 보스 보상 상점</h2>
+
+<p>보스를 처치했습니다!</p>
+
+<div class="shopItem">
+
+<h3>🧪 회복 포션</h3>
+
+<p>HP +50</p>
+
+<p>30 GOLD</p>
+
+<button id="potionButton" onclick="buyPotion()">
+구매
+</button>
+
+</div>
+
+<div class="shopItem">
+
+<h3>❤️ 대형 포션</h3>
+
+<p>HP +100</p>
+
+<p>60 GOLD</p>
+
+<button id="bigPotionButton" onclick="buyBigPotion()">
+구매
+</button>
+
+</div>
+
+<div id="upgradeBox" class="shopItem" style="display:none; border:2px solid #f5c542;">
+
+<h3 style="color:#f5c542;">🔨 무기 강화</h3>
+
+<p>현재 무기의 공격력을 +10 강화합니다.</p>
+
+<button onclick="upgradeWeapon()">
+무기 강화하기
+</button>
+
+</div>
+
+<div id="saveBox" class="shopItem" style="display:none; border:2px solid #42a5f5;">
+
+<h3 style="color:#42a5f5;">💾 세이브 포인트</h3>
+
+<p>10 스테이지마다 진행 상황을 저장할 수 있습니다.</p>
+
+<button id="saveButton" onclick="saveGame()">
+저장하기
+</button>
+
+<div id="saveStatus" class="small" style="margin-top:6px; min-height:14px; color:#8bc34a;"></div>
+
+</div>
+
+<button onclick="leaveShop()">
+다음 스테이지
+</button>
+
+</div>
+
+</div>
+
+
+<!-- GAME OVER -->
+
+<div id="gameOver" class="overlay">
+
+<h1>☠️ GAME OVER</h1>
+
+<p id="finalScore"></p>
+
+<button onclick="restartGame()">
+다시 시작
+</button>
+
+</div>
+
+</main>
+
+<!-- 모바일 터치 컨트롤 -->
+<div id="touchUI">
+    <div id="joyZone"></div>
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="weaponBtns"></div>
+    <div id="btnSpecial" class="tbtn">🔥<span>특수기</span></div>
+    <div id="btnDodge" class="tbtn">💨<span>회피</span></div>
+    <div id="btnAttack" class="tbtn"><div id="atkKnob"></div>⚔️<span>공격 (꾹=차징)</span></div>
+</div>
+
+<!-- 기기 선택 -->
+<div id="deviceSelect" class="overlay" style="display:flex;">
+<div class="menuBox deviceBox">
+    <h1>⚔️ INFINITE DUNGEON</h1>
+    <p>플레이할 기기를 선택하세요.</p>
+    <div class="classGrid">
+        <div class="classCard" id="dev-pc" onclick="selectDevice('pc')">
+            <h3>💻 컴퓨터</h3>
+            <p>키보드 + 마우스</p>
+            <p>WASD 이동 · 클릭 공격 · 스페이스 회피</p>
+            <p>1920×1080 화면</p>
+        </div>
+        <div class="classCard" id="dev-mobile" onclick="selectDevice('mobile')">
+            <h3>📱 모바일</h3>
+            <p>터치 조작 (가로 모드)</p>
+            <p>가상 조이스틱 · 공격 / 회피 / 특수기 버튼</p>
+            <p>화면 크기에 자동 맞춤</p>
+        </div>
+    </div>
+    <div class="small" id="deviceHint"></div>
+</div>
+</div>
+
+</div>
+
+<div id="rotateNotice"><span>📱↻</span>화면을 가로로 돌려주세요</div>
+
+<script>
+
+/* =========================================================
+   NETWORKING / MULTIPLAYER (PeerJS)
+========================================================= */
+
+let peer = null;
+let conn = null;
+let isHost = false;
+let isMultiplayer = false;
+
+const p2Player = {
+    active: false,
+    x: 0, y: 0,
+    radius: 18,
+    hp: 100, maxHp: 100,
+    facingX: 1, facingY: 0,
+    job: 'warrior'
+};
+
+function generateRoomCode() {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+function initPeer(customId = null, callback) {
+    if(peer) peer.destroy();
+    peer = customId ? new Peer(customId) : new Peer();
+    
+    peer.on('open', (id) => {
+        if(callback) callback(id);
+    });
+
+    peer.on('connection', (c) => {
+        conn = c;
+        setupConnection();
+    });
+
+    peer.on('error', (err) => {
+        console.error('Peer error:', err);
+        document.getElementById("multiStatus").textContent = "❌ 네트워크 연결 오류!";
+    });
+}
+
+function createMultiRoom() {
+    const roomCode = generateRoomCode();
+    document.getElementById("multiStatus").textContent = "방 생성 중...";
+    
+    initPeer("dungeon-" + roomCode, (id) => {
+        isHost = true;
+        isMultiplayer = true;
+        document.getElementById("multiStatus").innerHTML = `<b>방 생성 완료! 코드: <span style="color:#f5c542;">${roomCode}</span></b><br>상대방의 접속을 기다리는 중...`;
+    });
+}
+
+function joinMultiRoom() {
+    const code = document.getElementById("joinCode").value.trim();
+    if(code.length !== 6) {
+        alert("6자리 코드를 정확히 입력하세요.");
+        return;
+    }
+
+    document.getElementById("multiStatus").textContent = "방에 접속 중...";
+    initPeer(null, () => {
+        isHost = false;
+        isMultiplayer = true;
+        conn = peer.connect("dungeon-" + code);
+        setupConnection();
+    });
+}
+
+function setupConnection() {
+    conn.on('open', () => {
+        document.getElementById("multiStatus").innerHTML = "<b style='color:#66bb6a;'>✅ 멀티플레이어 연결 성공!</b>";
+        document.getElementById("p2StatBox").style.display = "block";
+        p2Player.active = true;
+        
+        // 내 정보 보냄
+        sendNetworkData({
+            type: 'init',
+            job: selectedJob,
+            hp: player.hp,
+            maxHp: player.maxHp
+        });
+    });
+
+    conn.on('data', (data) => {
+        handleNetworkData(data);
+    });
+
+    conn.on('close', () => {
+        alert("상대방과의 연결이 끊어졌습니다.");
+        p2Player.active = false;
+        document.getElementById("p2StatBox").style.display = "none";
+    });
+}
+
+function sendNetworkData(data) {
+    if(conn && conn.open) {
+        conn.send(data);
+    }
+}
+
+function handleNetworkData(data) {
+    if(data.type === 'init') {
+        p2Player.job = data.job;
+        p2Player.hp = data.hp;
+        p2Player.maxHp = data.maxHp;
+        log("🌐 2P 플레이어가 입장했습니다!");
+    } else if(data.type === 'updatePos') {
+        p2Player.x = data.x;
+        p2Player.y = data.y;
+        p2Player.facingX = data.facingX;
+        p2Player.facingY = data.facingY;
+        p2Player.hp = data.hp;
+        p2Player.maxHp = data.maxHp;
+    } else if(data.type === 'enemyHit' && isHost) {
+        // 호스트가 2P의 공격을 받아 적 데미지 처리
+        const enemy = enemies[data.enemyIndex];
+        if(enemy && enemy.hp > 0) {
+            damageEnemy(enemy, data.damage, data.counter);
+        }
+    } else if(data.type === 'syncEnemies') {
+        // 게스트가 호스트의 적 목록 동기화
+        if(!isHost) {
+            enemies = data.enemies;
+        }
+    }
+}
+
+/* =========================================================
+   CANVAS & INPUT
+========================================================= */
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+let W = canvas.width;   // PC: 1920
+let H = canvas.height;  // PC: 1080
+
+let deviceMode = null;  // "pc" | "mobile"
+let viewBlocked = false; // 모바일 세로 모드일 때 일시정지
+const MOBILE_H = 600;
+
+/* 창 크기에 맞춰 스테이지를 꽉 차게(비율 유지) 스케일
+   - PC: 1920x1080 고정
+   - 모바일: 높이 600 고정, 폭은 화면 비율에 맞춰 자동 */
+function fitStage(){
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let nw = 1920, nh = 1080;
+    if(deviceMode === "mobile"){
+        nh = MOBILE_H;
+        nw = Math.round(Math.min(1400, Math.max(900, nh * vw / vh)));
+    }
+    if(nw !== W || nh !== H){
+        W = nw; H = nh;
+        canvas.width = W;
+        canvas.height = H;
+    }
+    const game = document.getElementById("game");
+    game.style.width = W + "px";
+    game.style.height = H + "px";
+    game.style.setProperty("--stageScale", Math.min(vw / W, vh / H));
+
+    viewBlocked = (deviceMode === "mobile" && vh > vw);
+    document.getElementById("rotateNotice").style.display = viewBlocked ? "flex" : "none";
+}
+window.addEventListener("resize", fitStage);
+window.addEventListener("orientationchange", () => setTimeout(fitStage, 150));
+fitStage();
+
+const keys = {};
+const mouse = { x: W/2, y: H/2, down: false };
+
+let menuInputBuffer = "";
+let cheatEnabled = false;
+let selectedJob = "warrior";
+
+document.addEventListener("keydown", e => {
+    if(gameState === "menu") {
+        if(/[0-9]/.test(e.key)) {
+            menuInputBuffer += e.key;
+            if(menuInputBuffer.length > 4) {
+                menuInputBuffer = menuInputBuffer.slice(-4);
+            }
+            if(menuInputBuffer === "0125") {
+                cheatEnabled = true;
+                document.getElementById("hiddenClassCard").style.display = "block";
+                selectClass("hiddenMaster");
+                document.getElementById("cheatNotice").textContent = "💥 히든 직업 해금! < > 키로 스테이지 스킵 가능!";
+            }
+        }
+        return;
+    }
+
+    if(cheatEnabled && (gameState === "playing" || gameState === "shop")) {
+        if(e.key === "<" || e.key === ",") {
+            if(stage > 1) {
+                stage--;
+                if(gameState === "shop") {
+                    document.getElementById("shopOverlay").style.display = "none";
+                    gameState = "playing";
+                }
+                log(`⏪ 치트: ${stage} 스테이지로 이동`);
+                createRoom();
+            }
+            return;
+        }
+        if(e.key === ">" || e.key === ".") {
+            stage++;
+            if(gameState === "shop") {
+                document.getElementById("shopOverlay").style.display = "none";
+                gameState = "playing";
+            }
+            log(`⏩ 치트: ${stage} 스테이지로 이동`);
+            createRoom();
+            return;
+        }
+    }
+
+    if(e.code === "Space") e.preventDefault();
+    if(gameState !== "playing") return;
+
+    keys[e.key.toLowerCase()] = true;
+
+    if(e.code === "Space") dodge();
+    
+    const numKey = parseInt(e.key);
+    if(numKey >= 1 && numKey <= 8) {
+        const weaponList = Object.keys(weapons);
+        if(weaponList[numKey - 1]) {
+            equip(weaponList[numKey - 1]);
+        }
+    }
+
+    if(e.key.toLowerCase() === "r") useSpecial();
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+canvas.addEventListener("mousemove", e => {
+    if(deviceMode === "mobile") return;
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - rect.left) * W / rect.width;
+    mouse.y = (e.clientY - rect.top) * H / rect.height;
+    updateAim();
+});
+
+canvas.addEventListener("mousedown", e => {
+    if(deviceMode === "mobile") return;
+    if(gameState !== "playing") return;
+    if(e.button === 0) {
+        mouse.down = true;
+        startAttack();
+    }
+    if(e.button === 2) useSpecial();
+});
+
+window.addEventListener("mouseup", e => {
+    if(deviceMode === "mobile") return;
+    if(e.button === 0) {
+        mouse.down = false;
+        if(charging) releaseAttack();
+    }
+});
+
+/* =========================================================
+   GAME STATE
+========================================================= */
+
+let gameState = "menu";
+let stage = 1;
+let roomCleared = false;
+let roomType = "battle";
+let gold = 0;
+
+let enemies = [];
+let projectiles = [];
+let particles = [];
+let damageTexts = [];
+let slashEffects = [];
+let slashDir = 1;
+
+let attackCooldown = 0;
+let messageTimer = 0;
+let charging = false;
+let chargeTime = 0;
+let enemyTier = 0;
+
+/* =========================================================
+   WEAPONS
+========================================================= */
+
+const weapons = {
+    sword: { id: "sword", name: "⚔️ 철검", atk: 12, range: 125, tier: 1, type: "melee", maxCharge: 60, cooldown: 24, enhance: 0, unlocked: true },
+    bow: { id: "bow", name: "🏹 사냥꾼의 활", atk: 9, range: 520, tier: 1, type: "ranged", maxCharge: 65, cooldown: 19, enhance: 0, unlocked: false },
+    pumpShotgun: { id: "pumpShotgun", name: "🔫 펌프 액션 샷건", atk: 16, range: 320, tier: 2, type: "shotgun", maxCharge: 0, cooldown: 50, ammo: 1, maxAmmo: 1, pellets: 7, enhance: 0, unlocked: false },
+    doubleShotgun: { id: "doubleShotgun", name: "💥 더블 배럴 샷건", atk: 22, range: 360, tier: 3, type: "shotgun", maxCharge: 0, cooldown: 70, ammo: 2, maxAmmo: 2, pellets: 6, enhance: 0, unlocked: false },
+    stormBow: { id: "stormBow", name: "⚡ 폭풍활", atk: 18, range: 600, tier: 3, type: "ranged", maxCharge: 65, cooldown: 17, pierce: true, enhance: 0, unlocked: false },
+    greatSword: { id: "greatSword", name: "🗡️ 거대 대검", atk: 30, range: 150, tier: 4, type: "melee", maxCharge: 70, cooldown: 34, heavy: true, enhance: 0, unlocked: false },
+    magicBow: { id: "magicBow", name: "🔮 마법활", atk: 29, range: 650, tier: 5, type: "ranged", maxCharge: 70, cooldown: 17, explosive: true, enhance: 0, unlocked: false },
+    legendarySword: { id: "legendarySword", name: "🌟 전설의 검", atk: 40, range: 180, tier: 6, type: "melee", maxCharge: 70, cooldown: 27, legendary: true, enhance: 0, unlocked: false }
+};
+
+let currentWeapon = "sword";
+
+const milestoneWeapons = {
+    5: "pumpShotgun",
+    15: "doubleShotgun",
+    30: "stormBow",
+    45: "greatSword",
+    60: "magicBow",
+    75: "legendarySword"
+};
+
+/* =========================================================
+   PLAYER (월드 좌표계 사용)
+========================================================= */
+
+const player = {
+    x: 0, y: 0,
+    radius: 18,
+    maxHp: 100, hp: 100,
+    baseAtk: 0, def: 3,
+    speed: 3.5,
+    dodgeSpeed: 11,
+    dodgeTime: 0, dodgeCooldown: 0, maxDodgeCooldown: 55,
+    invincible: false,
+    counterWindow: 0, counterReady: false,
+    facingX: 1, facingY: 0,
+    skillDamage: 0, skillMax: 250
+};
+
+/* =========================================================
+   JOB SYSTEM
+========================================================= */
+
+function selectClass(jobKey) {
+    selectedJob = jobKey;
+    document.querySelectorAll('.classCard').forEach(card => card.classList.remove('selected'));
+    if(jobKey === 'warrior') document.getElementById('card-warrior').classList.add('selected');
+    if(jobKey === 'archer') document.getElementById('card-archer').classList.add('selected');
+    if(jobKey === 'gunner') document.getElementById('card-gunner').classList.add('selected');
+    if(jobKey === 'hiddenMaster') document.getElementById('hiddenClassCard').classList.add('selected');
+}
+
+function applyJobStats() {
+    player.maxHp = 100;
+    player.def = 3;
+    player.speed = 3.5;
+    player.baseAtk = 0;
+    player.maxDodgeCooldown = 55;
+
+    if(selectedJob === "warrior") {
+        player.maxHp = 120;
+        player.def = 5;
+        weapons.sword.unlocked = true;
+        currentWeapon = "sword";
+    } else if(selectedJob === "archer") {
+        player.speed = 4.0;
+        player.maxDodgeCooldown = 40;
+        weapons.bow.unlocked = true;
+        currentWeapon = "bow";
+    } else if(selectedJob === "gunner") {
+        player.baseAtk = 5;
+        weapons.pumpShotgun.unlocked = true;
+        currentWeapon = "pumpShotgun";
+    } else if(selectedJob === "hiddenMaster") {
+        player.maxHp = 300;
+        player.def = 10;
+        player.baseAtk = 20;
+        player.speed = 4.5;
+        for(let key in weapons) {
+            weapons[key].unlocked = true;
+        }
+        currentWeapon = "legendarySword";
+    }
+    player.hp = player.maxHp;
+}
+
+/* =========================================================
+   LOG & MESSAGE & AIM & EQUIP
+========================================================= */
+
+function log(text){
+    const div = document.createElement("div");
+    div.className = "logLine";
+    div.textContent = text;
+    document.getElementById("log").prepend(div);
+    while(document.getElementById("log").children.length > 10){
+        document.getElementById("log").lastChild.remove();
+    }
+}
+
+function showMessage(text){
+    document.getElementById("message").textContent = text;
+    messageTimer = 75;
+}
+
+function updateAim(){
+    const dx = mouse.x - W/2;
+    const dy = mouse.y - H/2;
+    const dist = Math.hypot(dx, dy);
+    if(dist === 0) return;
+    player.facingX = dx / dist;
+    player.facingY = dy / dist;
+}
+
+function equip(type){
+    if(!weapons[type]) return;
+    if(!weapons[type].unlocked) {
+        showMessage("🔒 아직 해금되지 않은 무기입니다.");
+        return;
+    }
+    currentWeapon = type;
+    charging = false;
+    chargeTime = 0;
+    log(`${weapons[type].name} 장착`);
+    updateUI();
+}
+
+function checkMilestoneWeapon(){
+    const weaponId = milestoneWeapons[stage];
+    if(!weaponId) return;
+    
+    if(!weapons[weaponId].unlocked) {
+        weapons[weaponId].unlocked = true;
+        currentWeapon = weaponId;
+        showMessage(`🎁 ${weapons[weaponId].name} 획득!`);
+        log(`🎁 ${stage} 스테이지 보상: ${weapons[weaponId].name}`);
+    }
+}
+
+/* =========================================================
+   ROOM & ENEMY SPAWN
+========================================================= */
+
+function createRoom(){
+    roomCleared = false;
+    enemies = [];
+    projectiles = [];
+    checkMilestoneWeapon();
+
+    if(stage % 5 === 0){
+        roomType = "boss";
+        spawnBoss();
+        showMessage(`👑 BOSS STAGE ${stage}`);
+        log(`👑 ${stage} 스테이지 보스 등장`);
+    } else {
+        roomType = "battle";
+        const count = Math.min(2 + Math.floor(stage/4) + Math.floor(enemyTier/2), 8);
+        
+        for(let i = 0; i < count; i++){
+            const typeRoll = Math.random();
+            let type = "normal";
+            
+            if(stage > 5 && typeRoll < 0.25) {
+                type = "charger";
+            } else if(typeRoll < 0.50) {
+                type = "ranged";
+            } else if(typeRoll < 0.70) {
+                type = "tanker";
+            }
+
+            spawnEnemy(type);
+        }
+
+        showMessage(`⚔️ 적 ${count}마리`);
+    }
+    updateUI();
+}
+
+function spawnEnemy(type = "normal"){
+    const stageScale = 1 + stage * 0.12;
+    const tierScale = 1 + enemyTier * 0.20;
+    const scale = stageScale * tierScale;
+    const angle = Math.random() * Math.PI * 2;
+    const distance = deviceMode === "mobile" ? 400 + Math.random() * 340 : 560 + Math.random() * 380;
+
+    let baseEnemy = {
+        x: player.x + Math.cos(angle) * distance,
+        y: player.y + Math.sin(angle) * distance,
+        radius: 20,
+        maxHp: Math.floor(55 * scale),
+        hp: Math.floor(55 * scale),
+        atk: Math.floor(11 * scale),
+        def: Math.floor(2 + stage * 0.25 + enemyTier * 0.7),
+        speed: 1.25 + stage * 0.025 + enemyTier * 0.10,
+        attackRange: 80,
+        attackCooldown: 35 + Math.random() * 25,
+        attackWarning: 0,
+        boss: false,
+        type: type,
+        color: "#c62828"
+    };
+
+    if(type === "charger") {
+        baseEnemy.speed *= 2.2;
+        baseEnemy.atk = Math.floor(baseEnemy.atk * 1.3);
+        baseEnemy.color = "#ff9800";
+        baseEnemy.radius = 16;
+    } else if(type === "ranged") {
+        baseEnemy.maxHp = Math.floor(baseEnemy.maxHp * 0.65);
+        baseEnemy.hp = baseEnemy.maxHp;
+        baseEnemy.attackRange = 380;
+        baseEnemy.color = "#ab47bc";
+        baseEnemy.radius = 16;
+    } else if(type === "tanker") {
+        baseEnemy.maxHp = Math.floor(baseEnemy.maxHp * 2.8);
+        baseEnemy.hp = baseEnemy.maxHp;
+        baseEnemy.def += 4;
+        baseEnemy.speed *= 0.6;
+        baseEnemy.radius = 28;
+        baseEnemy.color = "#2e7d32";
+    }
+
+    enemies.push(baseEnemy);
+}
+
+function spawnBoss(){
+    const bossTier = Math.floor(stage / 5);
+    const scale = 1 + bossTier * 0.22;
+
+    enemies.push({
+        x: player.x,
+        y: player.y - 350,
+        radius: 42,
+        maxHp: Math.floor(230 * scale),
+        hp: Math.floor(230 * scale),
+        atk: Math.floor(17 * scale),
+        def: Math.floor(6 + bossTier * 0.8),
+        speed: 1.0 + bossTier * 0.04,
+        attackRange: 110,
+        attackCooldown: 70,
+        attackWarning: 0,
+        boss: true,
+        type: "boss",
+        patternCooldown: 100,
+        patternTimer: 0,
+        patternIndex: 0,
+        rage: false,
+        color: "#8e24aa",
+        isDashing: false,
+        dashTargetX: 0,
+        dashTargetY: 0,
+        dashStartX: 0,
+        dashStartY: 0,
+        dashWarnTimer: 0,
+        dashDuration: 0
+    });
+}
+
+/* =========================================================
+   UPDATE LOGIC
+========================================================= */
+
+function getMoveInput(){
+    let dx = 0, dy = 0;
+    if(keys["w"]) dy--;
+    if(keys["s"]) dy++;
+    if(keys["a"]) dx--;
+    if(keys["d"]) dx++;
+    // 모바일 가상 조이스틱
+    if(deviceMode === "mobile" && touch.joy.id !== null){
+        if(Math.hypot(touch.joy.x, touch.joy.y) > 0.2){
+            dx = touch.joy.x;
+            dy = touch.joy.y;
+        }
+    }
+    return { dx, dy };
+}
+
+function updatePlayer(){
+    let { dx, dy } = getMoveInput();
+
+    if(dx !== 0 || dy !== 0){
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+        const speed = player.dodgeTime > 0 ? player.dodgeSpeed : player.speed;
+        player.x += dx * speed;
+        player.y += dy * speed;
+    }
+
+    if(isMultiplayer) {
+        sendNetworkData({
+            type: 'updatePos',
+            x: player.x,
+            y: player.y,
+            facingX: player.facingX,
+            facingY: player.facingY,
+            hp: player.hp,
+            maxHp: player.maxHp
+        });
+    }
+}
+
+function dodge(){
+    if(gameState !== "playing" || player.dodgeCooldown > 0 || player.dodgeTime > 0) return;
+
+    let { dx, dy } = getMoveInput();
+
+    if(dx === 0 && dy === 0){
+        dx = player.facingX;
+        dy = player.facingY;
+    } else {
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+    }
+
+    player.x += dx * 45;
+    player.y += dy * 45;
+    player.dodgeTime = 12;
+    player.invincible = true;
+    player.dodgeCooldown = player.maxDodgeCooldown;
+    player.counterWindow = 48;
+    player.counterReady = true;
+
+    createParticles(player.x, player.y, "#42a5f5", 20);
+    showMessage("💨 DODGE!");
+}
+
+function updateEnemies(){
+    // 호스트일 때만 적의 위치/행동을 계산합니다.
+    if(isMultiplayer && !isHost) return;
+
+    for(const enemy of enemies){
+        if(enemy.hp <= 0) continue;
+        if(enemy.boss) {
+            updateBoss(enemy);
+        } else {
+            updateNormalEnemy(enemy);
+        }
+    }
+
+    if(isMultiplayer && isHost) {
+        sendNetworkData({
+            type: 'syncEnemies',
+            enemies: enemies
+        });
+    }
+}
+
+function updateNormalEnemy(enemy){
+    // 가장 가까운 플레이어를 타겟으로 함
+    let target = player;
+    if(p2Player.active) {
+        const dist1 = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+        const dist2 = Math.hypot(p2Player.x - enemy.x, p2Player.y - enemy.y);
+        if(dist2 < dist1) target = p2Player;
+    }
+
+    const dx = target.x - enemy.x;
+    const dy = target.y - enemy.y;
+    const dist = Math.hypot(dx, dy);
+
+    if(dist > enemy.attackRange){
+        enemy.x += (dx / dist) * enemy.speed;
+        enemy.y += (dy / dist) * enemy.speed;
+    } else {
+        if(enemy.attackCooldown <= 0 && enemy.attackWarning <= 0){
+            enemy.attackWarning = enemy.type === "ranged" ? 45 : 30;
+        }
+
+        if(enemy.attackWarning > 0){
+            enemy.attackWarning--;
+            if(enemy.attackWarning === 0){
+                enemyAttack(enemy, target);
+            }
+        }
+    }
+
+    if(enemy.attackCooldown > 0) enemy.attackCooldown--;
+}
+
+function enemyAttack(enemy, target){
+    if(enemy.type === "ranged") {
+        const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+        enemyProjectile(enemy, angle, 4.5);
+    } else {
+        const dist = Math.hypot(target.x - enemy.x, target.y - enemy.y);
+        if(dist < enemy.attackRange + target.radius) {
+            if(target === player) damagePlayer(enemy.atk);
+        }
+    }
+    enemy.attackCooldown = enemy.type === "charger" ? 50 : 40;
+}
+
+function updateBoss(boss){
+    if(boss.dashWarnTimer > 0) {
+        boss.dashWarnTimer--;
+        if(boss.dashWarnTimer === 0) {
+            boss.isDashing = true;
+            boss.dashDuration = 15;
+        }
+        return;
+    }
+
+    if(boss.isDashing) {
+        boss.dashDuration--;
+        boss.x += boss.vx;
+        boss.y += boss.vy;
+
+        if(Math.hypot(player.x - boss.x, player.y - boss.y) < boss.radius + player.radius + 10){
+            damagePlayer(boss.atk);
+        }
+
+        if(boss.dashDuration <= 0) {
+            boss.isDashing = false;
+        }
+        return;
+    }
+
+    const dx = player.x - boss.x;
+    const dy = player.y - boss.y;
+    const dist = Math.hypot(dx, dy);
+
+    if(!boss.rage && boss.hp <= boss.maxHp * 0.5){
+        boss.rage = true;
+        boss.speed *= 1.5;
+        boss.attackCooldown = 10;
+        showMessage("🔥 BOSS ENRAGED!");
+        log("🔥 보스가 광폭화했다!");
+        createParticles(boss.x, boss.y, "#ff1744", 50);
+    }
+
+    if(dist > boss.attackRange){
+        boss.x += (dx / dist) * boss.speed;
+        boss.y += (dy / dist) * boss.speed;
+    }
+
+    if(boss.patternTimer > 0) { boss.patternTimer--; return; }
+    if(boss.patternCooldown > 0) { boss.patternCooldown--; return; }
+
+    let patterns = boss.rage ? 7 : 6;
+    const pattern = Math.floor(Math.random() * patterns);
+    boss.patternIndex = pattern;
+    executeBossPattern(boss, pattern);
+    boss.patternCooldown = boss.rage ? 45 : 70;
+}
+
+function executeBossPattern(boss, pattern){
+    if(pattern === 0){
+        showMessage("⚠️ BOSS SLAM!");
+        boss.patternTimer = 35;
+        setTimeout(() => {
+            if(gameState !== "playing") return;
+            if(Math.hypot(player.x - boss.x, player.y - boss.y) < 150){
+                damagePlayer(Math.floor(boss.atk * 1.5));
+            }
+        }, 500);
+    } else if(pattern === 1){
+        showMessage("⚠️ CHARGE!");
+        const dx = player.x - boss.x;
+        const dy = player.y - boss.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        
+        const dashDistance = 450;
+        boss.dashStartX = boss.x;
+        boss.dashStartY = boss.y;
+        boss.dashTargetX = boss.x + (dx / dist) * dashDistance;
+        boss.dashTargetY = boss.y + (dy / dist) * dashDistance;
+
+        boss.vx = ((dx / dist) * dashDistance) / 15;
+        boss.vy = ((dy / dist) * dashDistance) / 15;
+
+        boss.dashWarnTimer = 40;
+        boss.patternTimer = 60;
+    } else if(pattern === 2){
+        showMessage("🌊 SHOCKWAVE!");
+        boss.patternTimer = 30;
+        setTimeout(() => {
+            if(gameState !== "playing") return;
+            if(Math.hypot(player.x - boss.x, player.y - boss.y) < 260 && !player.invincible){
+                damagePlayer(Math.floor(boss.atk * 1.2));
+            }
+            createParticles(boss.x, boss.y, "#ba68c8", 45);
+        }, 400);
+    } else if(pattern === 3){
+        showMessage("☄️ BULLET STORM!");
+        const base = Math.atan2(player.y - boss.y, player.x - boss.x);
+        for(let i = 0; i < 12; i++){
+            enemyProjectile(boss, base + Math.PI * 2 * i / 12, 5.5);
+        }
+    } else if(pattern === 4){
+        showMessage("🎯 HOMING!");
+        for(let i = 0; i < 5; i++){
+            const angle = Math.atan2(player.y - boss.y, player.x - boss.x) + (Math.random() - 0.5) * 0.3;
+            enemyProjectile(boss, angle, 4);
+        }
+    } else if(pattern === 5){
+        showMessage("👹 SUMMON!");
+        const count = 2 + Math.floor(stage / 15);
+        for(let i = 0; i < count; i++) spawnEnemy("normal");
+    } else if(pattern === 6){
+        showMessage("🔥 BERSERK COMBO!");
+        boss.patternTimer = 60;
+        setTimeout(() => { if(gameState === "playing") damagePlayer(boss.atk); }, 250);
+        setTimeout(() => { if(gameState === "playing") damagePlayer(boss.atk); }, 500);
+        setTimeout(() => { if(gameState === "playing") damagePlayer(Math.floor(boss.atk * 1.5)); }, 750);
+    }
+}
+
+function enemyProjectile(enemy, angle, speed){
+    projectiles.push({
+        enemy: true,
+        x: enemy.x,
+        y: enemy.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        damage: enemy.atk,
+        life: 180
+    });
+}
+
+function damagePlayer(damage){
+    if(gameState !== "playing") return;
+    if(player.invincible){
+        showMessage("✨ PERFECT DODGE!");
+        return;
+    }
+    damage = Math.max(1, Math.floor(damage - player.def));
+    player.hp -= damage;
+    addDamageText(player.x, player.y - 30, `-${damage}`);
+    createParticles(player.x, player.y, "#e53935", 12);
+    if(player.hp <= 0) gameOver();
+}
+
+function updateProjectiles(){
+    for(const p of projectiles){
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+
+        if(p.enemy){
+            if(Math.hypot(player.x - p.x, player.y - p.y) < player.radius + 8){
+                damagePlayer(p.damage);
+                p.life = 0;
+            }
+        } else {
+            for(let i = 0; i < enemies.length; i++){
+                const enemy = enemies[i];
+                if(enemy.hp <= 0) continue;
+                if(Math.hypot(enemy.x - p.x, enemy.y - p.y) < enemy.radius + 8){
+                    let damage = Math.max(1, p.damage - enemy.def);
+                    if(p.counter) damage = Math.floor(damage * 1.4);
+
+                    if(isMultiplayer && !isHost) {
+                        sendNetworkData({
+                            type: 'enemyHit',
+                            enemyIndex: i,
+                            damage: damage,
+                            counter: p.counter
+                        });
+                    } else {
+                        damageEnemy(enemy, damage, p.counter);
+                    }
+
+                    if(p.pierce) p.pierce--;
+                    else p.life = 0;
+
+                    if(p.explosive) explosion(p.x, p.y, damage);
+                    break;
+                }
+            }
+        }
+    }
+    projectiles = projectiles.filter(p => p.life > 0);
+}
+
+/* =========================================================
+   ATTACKS
+========================================================= */
+
+function startAttack(){
+    if(gameState !== "playing") return;
+    updateAim();
+    
+    const weapon = weapons[currentWeapon];
+    
+    if(weapon.type === "shotgun"){
+        if(attackCooldown > 0 || weapon.ammo <= 0) return;
+
+        const counter = player.counterReady && player.counterWindow > 0;
+        if(counter){
+            player.counterReady = false;
+            player.counterWindow = 0;
+            showMessage("⚡ COUNTER!");
+            log("⚡ COUNTER ATTACK!");
+        }
+
+        shotgunAttack(weapon, 1, counter);
+        weapon.ammo--;
+
+        if(weapon.ammo <= 0) {
+            attackCooldown = weapon.cooldown;
+        }
+        return;
+    }
+
+    if(attackCooldown > 0) return;
+    charging = true;
+    chargeTime = 0;
+}
+
+function releaseAttack(){
+    if(!charging) return;
+    charging = false;
+
+    const weapon = weapons[currentWeapon];
+    const power = Math.min(1, chargeTime / weapon.maxCharge);
+    const counter = player.counterReady && player.counterWindow > 0;
+
+    if(counter){
+        player.counterReady = false;
+        player.counterWindow = 0;
+        showMessage("⚡ COUNTER!");
+        log("⚡ COUNTER ATTACK!");
+    }
+
+    if(weapon.type === "melee") meleeAttack(weapon, power, counter);
+    else if(weapon.type === "ranged") bowAttack(weapon, power, counter);
+
+    attackCooldown = weapon.cooldown;
+    chargeTime = 0;
+}
+
+function meleeAttack(weapon, power, counter){
+    const range = weapon.range + power * 45 + (counter ? 20 : 0);
+    const angle = Math.atan2(player.facingY, player.facingX);
+    const arc = counter ? Math.PI * 0.95 : Math.PI * 0.7;
+
+    createSlashEffect(range, angle, arc, power, counter, weapon);
+
+    for(let i = 0; i < enemies.length; i++){
+        const enemy = enemies[i];
+        if(enemy.hp <= 0) continue;
+        const dx = enemy.x - player.x;
+        const dy = enemy.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if(dist > range) continue;
+
+        const enemyAngle = Math.atan2(dy, dx);
+        const diff = Math.atan2(Math.sin(enemyAngle - angle), Math.cos(enemyAngle - angle));
+        if(Math.abs(diff) > arc / 2) continue;
+
+        let damage = player.baseAtk + weapon.atk + weapon.enhance + Math.floor(power * 20) - enemy.def;
+        if(counter) damage = Math.floor(damage * 2);
+        if(weapon.heavy) damage = Math.floor(damage * 1.18);
+        damage = Math.max(1, damage);
+
+        if(isMultiplayer && !isHost) {
+            sendNetworkData({ type: 'enemyHit', enemyIndex: i, damage: damage, counter: counter });
+        } else {
+            damageEnemy(enemy, damage, counter);
+        }
+        if(weapon.burn) enemy.burn = 4;
+    }
+
+    createParticles(
+        player.x + player.facingX * 40,
+        player.y + player.facingY * 40,
+        weapon.legendary ? "white" : "#f5c542",
+        15 + Math.floor(power * 15)
+    );
+}
+
+function bowAttack(weapon, power, counter){
+    const angle = Math.atan2(player.facingY, player.facingX);
+    const damage = player.baseAtk + weapon.atk + weapon.enhance + Math.floor(power * 18);
+
+    createPlayerProjectile(angle, damage, 8 + power * 7, counter, weapon);
+
+    if(counter){
+        createPlayerProjectile(angle + 0.09, damage, 14, true, weapon);
+        createPlayerProjectile(angle - 0.09, damage, 14, true, weapon);
+    }
+}
+
+function shotgunAttack(weapon, power, counter){
+    const baseAngle = Math.atan2(player.facingY, player.facingX);
+    const damage = player.baseAtk + weapon.atk + weapon.enhance;
+    const pelletCount = weapon.pellets + (counter ? 4 : 0);
+    const spreadAngle = weapon.id === "pumpShotgun" ? 0.32 : 0.28;
+
+    for(let i = 0; i < pelletCount; i++){
+        const spread = (Math.random() - 0.5) * spreadAngle;
+        const angle = baseAngle + spread;
+        const speed = 14 + Math.random() * 4;
+        
+        projectiles.push({
+            enemy: false,
+            x: player.x,
+            y: player.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            damage,
+            counter,
+            life: Math.floor(weapon.range / speed)
+        });
+    }
+
+    createParticles(
+        player.x + player.facingX * 20,
+        player.y + player.facingY * 20,
+        "#ff9800",
+        20
+    );
+}
+
+function createPlayerProjectile(angle, damage, speed, counter, weapon){
+    projectiles.push({
+        enemy: false,
+        x: player.x,
+        y: player.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        damage,
+        counter,
+        life: 120,
+        pierce: weapon.pierce ? 3 : 0,
+        explosive: weapon.explosive ? true : false
+    });
+}
+
+function explosion(x, y, damage){
+    createParticles(x, y, "#ff7043", 30);
+    for(let i = 0; i < enemies.length; i++){
+        const enemy = enemies[i];
+        if(enemy.hp <= 0) continue;
+        if(Math.hypot(enemy.x - x, enemy.y - y) < 90){
+            if(isMultiplayer && !isHost) {
+                sendNetworkData({ type: 'enemyHit', enemyIndex: i, damage: Math.floor(damage * 0.5), counter: false });
+            } else {
+                damageEnemy(enemy, Math.floor(damage * 0.5), false);
+            }
+        }
+    }
+}
+
+function damageEnemy(enemy, damage, counter){
+    enemy.hp -= damage;
+    player.skillDamage = Math.min(player.skillMax, player.skillDamage + damage);
+
+    addDamageText(enemy.x, enemy.y - 25, counter ? `⚡ ${damage}` : `-${damage}`);
+    createParticles(enemy.x, enemy.y, counter ? "#f5c542" : "white", counter ? 16 : 8);
+
+    if(enemy.hp <= 0) killEnemy(enemy);
+}
+
+function killEnemy(enemy){
+    const reward = enemy.boss ? 120 + stage * 7 : 5 + Math.floor(Math.random() * 9);
+    gold += reward;
+
+    createParticles(enemy.x, enemy.y, enemy.color, enemy.boss ? 50 : 20);
+
+    if(enemy.boss){
+        enemyTier++;
+        log(`👑 보스 처치! +${reward} GOLD`);
+        log(`📈 모든 적 강화 단계 +1`);
+        log(`👹 현재 적 강화: ${enemyTier}`);
+    } else {
+        log(`☠️ 적 처치 +${reward} GOLD`);
+    }
+}
+
+function useSpecial(){
+    if(gameState !== "playing") return;
+    if(player.skillDamage < player.skillMax){
+        showMessage("🔥 SPECIAL 게이지 부족");
+        return;
+    }
+
+    player.skillDamage = 0;
+    const weapon = weapons[currentWeapon];
+    showMessage("🔥 SPECIAL ATTACK!");
+
+    if(weapon.type === "melee"){
+        for(let i = 0; i < enemies.length; i++){
+            const enemy = enemies[i];
+            if(enemy.hp <= 0) continue;
+            if(Math.hypot(enemy.x - player.x, enemy.y - player.y) < 210){
+                const dmg = Math.floor(player.baseAtk + weapon.atk + weapon.enhance + 25 - enemy.def);
+                if(isMultiplayer && !isHost) {
+                    sendNetworkData({ type: 'enemyHit', enemyIndex: i, damage: dmg, counter: false });
+                } else {
+                    damageEnemy(enemy, dmg, false);
+                }
+            }
+        }
+        createParticles(player.x, player.y, "#ff7043", 60);
+    } else if(weapon.type === "ranged") {
+        const angle = Math.atan2(player.facingY, player.facingX);
+        for(let i = -2; i <= 2; i++){
+            createPlayerProjectile(angle + i * 0.09, 20 + player.baseAtk + weapon.enhance, 14, false, weapon);
+        }
+        createParticles(player.x, player.y, "#ffca28", 45);
+    } else if(weapon.type === "shotgun") {
+        for(let i = 0; i < 24; i++){
+            const angle = (Math.PI * 2 / 24) * i;
+            projectiles.push({
+                enemy: false,
+                x: player.x,
+                y: player.y,
+                vx: Math.cos(angle) * 12,
+                vy: Math.sin(angle) * 12,
+                damage: 10 + player.baseAtk + weapon.enhance,
+                counter: false,
+                life: 25
+            });
+        }
+        createParticles(player.x, player.y, "#ff9800", 60);
+    }
+}
+
+function checkRoomClear(){
+    if(roomCleared) return;
+    const alive = enemies.some(e => e.hp > 0);
+
+    if(!alive && (roomType === "battle" || roomType === "boss")){
+        roomCleared = true;
+        if(roomType === "boss"){
+            showMessage("👑 BOSS DEFEATED!");
+            setTimeout(openShop, 900);
+        } else {
+            showMessage("ROOM CLEAR!");
+            setTimeout(nextStage, 900);
+        }
+    }
+}
+
+/* =========================================================
+   START GAME & MAIN MENU & SHOP
+========================================================= */
+
+function startGame(){
+    document.getElementById("mainMenu").style.display = "none";
+    gameState = "playing";
+    applyJobStats();
+
+    log("🏰 던전에 입장했다.");
+    if(cheatEnabled) {
+        log("💥 치트 발동! (< > 키로 스테이지 이동 가능)");
+    }
+    
+    createRoom();
+}
+
+function openShop(){
+    gameState = "shop";
+    document.getElementById("shopOverlay").style.display = "flex";
+    
+    const upgradeBox = document.getElementById("upgradeBox");
+    if(stage % 15 === 0){
+        upgradeBox.style.display = "block";
+    } else {
+        upgradeBox.style.display = "none";
+    }
+
+    const saveBox = document.getElementById("saveBox");
+    if(stage % 10 === 0){
+        saveBox.style.display = "block";
+        document.getElementById("saveStatus").textContent = "";
+        document.getElementById("saveButton").disabled = false;
+    } else {
+        saveBox.style.display = "none";
+    }
+
+    updateShop();
+}
+
+function updateShop(){
+    document.getElementById("potionButton").disabled = gold < 30 || player.hp >= player.maxHp;
+    document.getElementById("bigPotionButton").disabled = gold < 60 || player.hp >= player.maxHp;
+}
+
+function upgradeWeapon(){
+    const weapon = weapons[currentWeapon];
+    weapon.enhance += 10;
+    showMessage(`🔨 ${weapon.name} +10 강화 완료!`);
+    log(`🔨 ${weapon.name} 공격력이 +10 증가했습니다.`);
+    document.getElementById("upgradeBox").style.display = "none";
+    updateUI();
+}
+
+function buyPotion(){
+    if(gold < 30 || player.hp >= player.maxHp) return;
+    gold -= 30;
+    const before = player.hp;
+    player.hp = Math.min(player.maxHp, player.hp + 50);
+    log(`🧪 HP +${player.hp - before}`);
+    updateUI();
+    updateShop();
+}
+
+function buyBigPotion(){
+    if(gold < 60 || player.hp >= player.maxHp) return;
+    gold -= 60;
+    const before = player.hp;
+    player.hp = Math.min(player.maxHp, player.hp + 100);
+    log(`❤️ HP +${player.hp - before}`);
+    updateUI();
+    updateShop();
+}
+
+function leaveShop(){
+    document.getElementById("shopOverlay").style.display = "none";
+    gameState = "playing";
+    nextStage();
+}
+
+function nextStage(){
+    if(gameState === "dead") return;
+    stage++;
+    checkMilestoneWeapon();
+    createRoom();
+}
+
+function gameOver(){
+    gameState = "dead";
+    charging = false;
+    mouse.down = false;
+    for(const key in keys) keys[key] = false;
+    document.getElementById("finalScore").textContent = `도달 스테이지: ${stage}`;
+    document.getElementById("gameOver").style.display = "flex";
+}
+
+function restartGame(){
+    stage = 1;
+    gold = 0;
+    enemyTier = 0;
+    cheatEnabled = false;
+    menuInputBuffer = "";
+    document.getElementById("cheatNotice").textContent = "";
+    document.getElementById("hiddenClassCard").style.display = "none";
+    selectClass("warrior");
+
+    for(const w in weapons){
+        weapons[w].enhance = 0;
+        weapons[w].unlocked = false;
+        if(weapons[w].ammo !== undefined) weapons[w].ammo = weapons[w].maxAmmo;
+    }
+
+    player.x = 0;
+    player.y = 0;
+    player.skillDamage = 0;
+    player.dodgeCooldown = 0;
+    player.dodgeTime = 0;
+    player.counterWindow = 0;
+    player.counterReady = false;
+
+    enemies = [];
+    projectiles = [];
+    particles = [];
+    slashEffects = [];
+    damageTexts = [];
+
+    charging = false;
+    chargeTime = 0;
+    attackCooldown = 0;
+    gameState = "menu";
+
+    document.getElementById("gameOver").style.display = "none";
+    document.getElementById("shopOverlay").style.display = "none";
+    document.getElementById("mainMenu").style.display = "flex";
+}
+
+/* =========================================================
+   PARTICLES & DAMAGE TEXTS (월드 좌표)
+========================================================= */
+
+function createParticles(x, y, color, amount){
+    for(let i = 0; i < amount; i++){
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 6,
+            vy: (Math.random() - 0.5) * 6,
+            life: 25 + Math.random() * 25,
+            color
+        });
+    }
+}
+
+function updateParticles(){
+    for(const p of particles){
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+    }
+    particles = particles.filter(p => p.life > 0);
+
+    for(const s of slashEffects) s.age++;
+    slashEffects = slashEffects.filter(s => s.age < s.life);
+}
+
+/* ---------- 근접 베기(슬래시) 이펙트 ---------- */
+function createSlashEffect(range, angle, arc, power, counter, weapon){
+    slashDir *= -1; // 휘두르는 방향을 번갈아 (좌→우 / 우→좌)
+    slashEffects.push({
+        angle, arc, range, power, counter,
+        dir: slashDir,
+        age: 0,
+        life: counter ? 18 : 14,
+        heavy: !!weapon.heavy,
+        legendary: !!weapon.legendary,
+        burn: !!weapon.burn
+    });
+}
+
+function drawSlashEffects(){
+    if(slashEffects.length === 0) return;
+    const cx = W/2, cy = H/2; // 플레이어는 항상 화면 중앙
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+
+    for(const s of slashEffects){
+        const t = s.age / s.life;
+        const sweepT = Math.min(1, t / 0.5);
+        const ease = 1 - Math.pow(1 - sweepT, 3);       // 빠르게 시작, 끝에서 감속
+        const fade = t < 0.5 ? 1 : 1 - (t - 0.5) / 0.5;
+
+        const start = s.angle - s.dir * s.arc / 2;
+        const end   = s.angle + s.dir * s.arc / 2;
+        const delta = end - start;
+
+        const head = start + delta * ease;
+        const tp = Math.max(0, (t - 0.1) / 0.9);
+        const tail = start + delta * Math.min(ease, tp * tp * 0.9);
+
+        const R  = s.range * 0.96;
+        const th = s.range * (0.30 + 0.16 * s.power + (s.heavy ? 0.08 : 0));
+
+        let rgb = "255,240,190";
+        if(s.counter) rgb = "255,185,60";
+        else if(s.legendary) rgb = "190,235,255";
+        else if(s.burn) rgb = "255,150,70";
+
+        // 1) 초승달 모양 잔상 (꼬리는 얇고 머리는 두껍게)
+        const N = 28;
+        for(let i = 0; i < N; i++){
+            const f0 = i / N, f1 = (i + 1) / N;
+            const a0 = tail + (head - tail) * f0;
+            const a1 = tail + (head - tail) * f1;
+            const in0 = R - th * Math.pow(f0, 0.85);
+            const in1 = R - th * Math.pow(f1, 0.85);
+
+            ctx.fillStyle = `rgba(${rgb},${(fade * (0.08 + 0.72 * Math.pow(f1, 1.7))).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, R, a0, a1, delta < 0);
+            ctx.lineTo(cx + Math.cos(a1) * in1, cy + Math.sin(a1) * in1);
+            ctx.arc(cx, cy, Math.max(1, (in0 + in1) / 2), a1, a0, delta >= 0);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 2) 바깥쪽 날카로운 엣지 라인
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = `rgba(${rgb},1)`;
+        for(let i = 0; i < N; i++){
+            const f0 = i / N, f1 = (i + 1) / N;
+            ctx.strokeStyle = `rgba(255,255,255,${(fade * Math.pow(f1, 1.4)).toFixed(3)})`;
+            ctx.lineWidth = 1.5 + 3.5 * f1;
+            ctx.beginPath();
+            ctx.arc(cx, cy, R, tail + (head - tail) * f0, tail + (head - tail) * f1, delta < 0);
+            ctx.stroke();
+        }
+
+        // 3) 칼날 자체 (휘두르는 선두)
+        if(t < 0.75){
+            const bladeA = 1 - Math.max(0, (t - 0.5) / 0.25);
+            ctx.strokeStyle = `rgba(255,255,255,${bladeA.toFixed(3)})`;
+            ctx.lineWidth = s.heavy ? 6 : 4;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(head) * R * 0.3, cy + Math.sin(head) * R * 0.3);
+            ctx.lineTo(cx + Math.cos(head) * R * 1.03, cy + Math.sin(head) * R * 1.03);
+            ctx.stroke();
+
+            // 칼끝 번쩍임
+            ctx.fillStyle = `rgba(${rgb},${bladeA.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(cx + Math.cos(head) * R * 1.03, cy + Math.sin(head) * R * 1.03,
+                    4 + 4 * (1 - sweepT), 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+
+function addDamageText(x, y, text){
+    damageTexts.push({ x, y, text, life: 45 });
+}
+
+function updateDamageTexts(){
+    for(const d of damageTexts){
+        d.y -= 0.7;
+        d.life--;
+    }
+    damageTexts = damageTexts.filter(d => d.life > 0);
+}
+
+/* =========================================================
+   MAIN UPDATE
+========================================================= */
+
+function update(){
+    if(viewBlocked) return;
+    if(gameState === "menu" || gameState === "dead" || gameState === "shop"){
+        updateParticles();
+        updateDamageTexts();
+        return;
+    }
+
+    updatePlayer();
+    updateEnemies();
+    updateProjectiles();
+
+    if(charging){
+        chargeTime = Math.min(weapons[currentWeapon].maxCharge, chargeTime + 1);
+    }
+
+    if(attackCooldown > 0) {
+        attackCooldown--;
+        const weapon = weapons[currentWeapon];
+        if(weapon.type === "shotgun" && weapon.ammo < weapon.maxAmmo && attackCooldown <= 0) {
+            weapon.ammo = weapon.maxAmmo;
+        }
+    }
+
+    if(player.dodgeTime > 0){
+        player.dodgeTime--;
+        if(player.dodgeTime <= 0) player.invincible = false;
+    }
+
+    if(player.dodgeCooldown > 0) player.dodgeCooldown--;
+
+    if(player.counterWindow > 0){
+        player.counterWindow--;
+        if(player.counterWindow <= 0) player.counterReady = false;
+    }
+
+    for(const enemy of enemies){
+        if(enemy.burn && enemy.hp > 0){
+            enemy.burn -= 0.016;
+            if(Math.random() < 0.08){
+                enemy.hp -= 2;
+                player.skillDamage = Math.min(player.skillMax, player.skillDamage + 2);
+            }
+        }
+    }
+
+    checkRoomClear();
+    updateParticles();
+    updateDamageTexts();
+
+    if(messageTimer > 0){
+        messageTimer--;
+        if(messageTimer <= 0) document.getElementById("message").textContent = "";
+    }
+
+    updateUI();
+}
+
+/* =========================================================
+   DRAWING & CAMERA SYSTEM
+========================================================= */
+
+function worldToScreen(x, y){
+    return { x: W/2 + x - player.x, y: H/2 + y - player.y };
+}
+
+function drawWorld(){
+    ctx.fillStyle = "#101010";
+    ctx.fillRect(0, 0, W, H);
+    const grid = 50;
+    const ox = (-player.x % grid + grid) % grid;
+    const oy = (-player.y % grid + grid) % grid;
+
+    ctx.strokeStyle = "#1d1d1d";
+    ctx.lineWidth = 1;
+    for(let x = ox; x < W; x += grid){
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for(let y = oy; y < H; y += grid){
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+}
+
+function drawRange(){
+    if(gameState !== "playing") return;
+    const weapon = weapons[currentWeapon];
+    const px = W/2, py = H/2;
+    const angle = Math.atan2(player.facingY, player.facingX);
+    const power = charging ? chargeTime / weapon.maxCharge : 0;
+
+    ctx.save();
+    if(weapon.type === "melee"){
+        const range = weapon.range + power * 45 + (player.counterReady ? 20 : 0);
+        const arc = player.counterReady ? Math.PI * 0.95 : Math.PI * 0.7;
+
+        ctx.fillStyle = player.counterReady ? "rgba(245,197,66,.25)" : "rgba(66,165,245,.12)";
+        ctx.strokeStyle = player.counterReady ? "rgba(245,197,66,.9)" : "rgba(66,165,245,.45)";
+
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.arc(px, py, range, angle - arc/2, angle + arc/2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    } else if(weapon.type === "ranged") {
+        const range = weapon.range * (0.55 + power * 0.45);
+        ctx.strokeStyle = player.counterReady ? "rgba(245,197,66,.8)" : "rgba(255,202,40,.4)";
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + Math.cos(angle) * range, py + Math.sin(angle) * range);
+        ctx.stroke();
+    } else if(weapon.type === "shotgun") {
+        const range = weapon.range;
+        const arc = weapon.id === "pumpShotgun" ? 0.32 : 0.28;
+        ctx.fillStyle = "rgba(255,152,0,.15)";
+        ctx.strokeStyle = "rgba(255,152,0,.5)";
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.arc(px, py, range, angle - arc/2, angle + arc/2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function drawEnemy(enemy){
+    const p = worldToScreen(enemy.x, enemy.y);
+    if(p.x < -100 || p.x > W + 100 || p.y < -100 || p.y > H + 100) return;
+
+    if(enemy.attackWarning > 0){
+        ctx.strokeStyle = "#ff5252";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, enemy.attackRange, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    if(enemy.boss && enemy.dashWarnTimer > 0) {
+        const startPos = worldToScreen(enemy.dashStartX, enemy.dashStartY);
+
+        ctx.save();
+        const angle = Math.atan2(enemy.dashTargetY - enemy.dashStartY, enemy.dashTargetX - enemy.dashStartX);
+        const dist = Math.hypot(enemy.dashTargetX - enemy.dashStartX, enemy.dashTargetY - enemy.dashStartY);
+
+        ctx.translate(startPos.x, startPos.y);
+        ctx.rotate(angle);
+
+        ctx.fillStyle = "rgba(255, 23, 68, 0.25)";
+        ctx.strokeStyle = "rgba(255, 23, 68, 0.8)";
+        ctx.lineWidth = 2;
+
+        ctx.fillRect(0, -enemy.radius, dist, enemy.radius * 2);
+        ctx.strokeRect(0, -enemy.radius, dist, enemy.radius * 2);
+
+        ctx.strokeStyle = "#ff5252";
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(dist, 0);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    ctx.fillStyle = enemy.rage ? "#ff1744" : enemy.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, enemy.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    const barWidth = enemy.boss ? 100 : 48;
+    ctx.fillStyle = "#333";
+    ctx.fillRect(p.x - barWidth/2, p.y - enemy.radius - 12, barWidth, 6);
+
+    ctx.fillStyle = "#e53935";
+    ctx.fillRect(p.x - barWidth/2, p.y - enemy.radius - 12, barWidth * Math.max(0, enemy.hp / enemy.maxHp), 6);
+
+    if(enemy.boss){
+        ctx.fillStyle = "white";
+        ctx.font = "bold 16px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(enemy.rage ? "ENRAGED BOSS" : "BOSS", p.x, p.y - 55);
+    }
+}
+
+function drawProjectiles(){
+    for(const p of projectiles){
+        const pos = worldToScreen(p.x, p.y);
+        if(pos.x < -30 || pos.x > W + 30 || pos.y < -30 || pos.y > H + 30) continue;
+
+        ctx.fillStyle = p.enemy ? "#ba68c8" : (p.counter ? "#f5c542" : "#ff9800");
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, p.enemy ? 6 : 4, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function drawPlayer(){
+    const x = W/2, y = H/2;
+    ctx.save();
+
+    if(player.invincible){
+        ctx.shadowBlur = 25;
+        ctx.shadowColor = "#42a5f5";
+    }
+
+    ctx.fillStyle = selectedJob === "hiddenMaster" ? "#e040fb" : "#42a5f5";
+    ctx.beginPath();
+    ctx.arc(x, y, player.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + player.facingX * 30, y + player.facingY * 30);
+    ctx.stroke();
+
+    if(charging){
+        ctx.strokeStyle = "#ffca28";
+        ctx.beginPath();
+        ctx.arc(x, y, 30 + chargeTime * 0.25, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2P 플레이어 그리기
+    if(p2Player.active) {
+        const pos2 = worldToScreen(p2Player.x, p2Player.y);
+        ctx.save();
+        ctx.fillStyle = "#66bb6a"; // 초록색 2P
+        ctx.beginPath();
+        ctx.arc(pos2.x, pos2.y, p2Player.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(pos2.x, pos2.y);
+        ctx.lineTo(pos2.x + p2Player.facingX * 30, pos2.y + p2Player.facingY * 30);
+        ctx.stroke();
+
+        ctx.fillStyle = "#66bb6a";
+        ctx.font = "bold 14px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("2P", pos2.x, pos2.y - 25);
+        ctx.restore();
+    }
+}
+
+function drawParticles(){
+    for(const p of particles){
+        const pos = worldToScreen(p.x, p.y);
+        ctx.globalAlpha = Math.max(0, p.life / 50);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(pos.x, pos.y, 4, 4);
+    }
+    ctx.globalAlpha = 1;
+}
+
+function drawDamageTexts(){
+    ctx.font = "bold 18px Arial";
+    ctx.textAlign = "center";
+
+    for(const d of damageTexts){
+        const pos = worldToScreen(d.x, d.y);
+        ctx.globalAlpha = Math.max(0, d.life / 45);
+        ctx.fillStyle = d.text.includes("⚡") ? "#f5c542" : "white";
+        ctx.fillText(d.text, pos.x, pos.y);
+    }
+    ctx.globalAlpha = 1;
+}
+
+function updateUI(){
+    syncMobileUI();
+    const weapon = weapons[currentWeapon];
+
+    document.getElementById("hpBar").style.width = (Math.max(0, player.hp / player.maxHp * 100) + "%");
+    document.getElementById("hpText").textContent = `${Math.max(0, Math.floor(player.hp))} / ${player.maxHp}`;
+    
+    if(p2Player.active) {
+        document.getElementById("p2HpBar").style.width = (Math.max(0, p2Player.hp / p2Player.maxHp * 100) + "%");
+        document.getElementById("p2HpText").textContent = `${Math.max(0, Math.floor(p2Player.hp))} / ${p2Player.maxHp}`;
+    }
+
+    document.getElementById("atk").textContent = player.baseAtk + weapon.atk + weapon.enhance;
+    document.getElementById("def").textContent = player.def;
+    document.getElementById("gold").textContent = gold;
+    document.getElementById("room").textContent = stage;
+    document.getElementById("enemyTier").textContent = enemyTier;
+
+    document.getElementById("weaponName").textContent = weapon.name;
+    document.getElementById("weaponAtk").textContent = weapon.atk;
+    document.getElementById("weaponEnhance").textContent = weapon.enhance;
+    document.getElementById("weaponRange").textContent = weapon.range;
+    document.getElementById("weaponTier").textContent = weapon.tier;
+
+    document.getElementById("dodgeBar").style.width = (Math.max(0, 100 - player.dodgeCooldown / player.maxDodgeCooldown * 100) + "%");
+    document.getElementById("counterBar").style.width = (player.counterWindow / 48 * 100 + "%");
+    document.getElementById("skillBar").style.width = (player.skillDamage / player.skillMax * 100 + "%");
+    document.getElementById("skillText").textContent = `${Math.floor(player.skillDamage)} / ${player.skillMax}`;
+
+    if(weapon.type === "shotgun"){
+        if(weapon.ammo === 0){
+            document.getElementById("chargeBar").style.width = ((weapon.cooldown - attackCooldown) / weapon.cooldown * 100) + "%";
+            document.getElementById("chargeText").textContent = "RELOADING...";
+        } else {
+            document.getElementById("chargeBar").style.width = (weapon.ammo / weapon.maxAmmo * 100) + "%";
+            document.getElementById("chargeText").textContent = `AMMO ${weapon.ammo} / ${weapon.maxAmmo}`;
+        }
+    } else {
+        document.getElementById("chargeBar").style.width = weapon.maxCharge > 0 ? (chargeTime / weapon.maxCharge * 100 + "%") : "0%";
+        document.getElementById("chargeText").textContent = (charging && weapon.maxCharge > 0) ? `${weapon.name} CHARGE ${Math.floor(chargeTime / weapon.maxCharge * 100)}%` : "";
+    }
+
+    document.getElementById("roomText").textContent = stage % 5 === 0 ? `STAGE ${stage} — 👑 BOSS` : `STAGE ${stage}`;
+}
+
+function draw(){
+    ctx.clearRect(0, 0, W, H);
+    drawWorld();
+    drawRange();
+
+    for(const enemy of enemies){
+        if(enemy.hp > 0) drawEnemy(enemy);
+    }
+
+    drawProjectiles();
+    drawPlayer();
+    drawSlashEffects();
+    drawParticles();
+    drawDamageTexts();
+}
+
+function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+/* =========================================================
+   SAVE / LOAD (Tauri Store)
+========================================================= */
+
+let saveStore = null;
+
+async function initSaveSystem(){
+    if(!window.__TAURI__ || !window.__TAURI__.store){
+        return;
+    }
+    try {
+        saveStore = await window.__TAURI__.store.load("save.json", { autoSave: false });
+        const hasSave = await saveStore.has("save");
+        if(hasSave){
+            const data = await saveStore.get("save");
+            document.getElementById("continueButton").style.display = "inline-block";
+            document.getElementById("saveNotice").textContent = `마지막 저장: 스테이지 ${data.stage}`;
+        }
+    } catch(err){
+        console.error("세이브 시스템 초기화 실패:", err);
+    }
+}
+
+async function saveGame(){
+    if(!saveStore){
+        document.getElementById("saveStatus").textContent = "⚠️ 저장 기능을 사용할 수 없습니다.";
+        return;
+    }
+
+    const snapshot = {
+        stage: stage + 1,
+        gold,
+        enemyTier,
+        selectedJob,
+        cheatEnabled,
+        currentWeapon,
+        player: {
+            maxHp: player.maxHp,
+            hp: player.hp,
+            baseAtk: player.baseAtk,
+            def: player.def,
+            speed: player.speed,
+            maxDodgeCooldown: player.maxDodgeCooldown,
+            skillDamage: player.skillDamage,
+            skillMax: player.skillMax
+        },
+        weapons: JSON.parse(JSON.stringify(weapons)),
+        savedAt: Date.now()
+    };
+
+    try {
+        await saveStore.set("save", snapshot);
+        await saveStore.save();
+        document.getElementById("saveStatus").textContent = "✅ 저장 완료!";
+        document.getElementById("saveButton").disabled = true;
+        showMessage("💾 저장 완료!");
+        log(`💾 스테이지 ${stage}에서 저장했습니다.`);
+    } catch(err){
+        console.error("저장 실패:", err);
+        document.getElementById("saveStatus").textContent = "⚠️ 저장에 실패했습니다.";
+    }
+}
+
+async function loadGame(){
+    if(!saveStore) return;
+
+    const data = await saveStore.get("save");
+    if(!data) return;
+
+    stage = data.stage;
+    gold = data.gold;
+    enemyTier = data.enemyTier;
+    selectedJob = data.selectedJob;
+    cheatEnabled = data.cheatEnabled;
+    currentWeapon = data.currentWeapon;
+
+    Object.assign(player, data.player);
+    player.dodgeTime = 0;
+    player.dodgeCooldown = 0;
+    player.counterWindow = 0;
+    player.counterReady = false;
+    player.x = 0;
+    player.y = 0;
+
+    for(const key in data.weapons){
+        if(weapons[key]) Object.assign(weapons[key], data.weapons[key]);
+    }
+
+    if(cheatEnabled){
+        document.getElementById("hiddenClassCard").style.display = "block";
+        document.getElementById("cheatNotice").textContent = "💥 히든 직업 해금! < > 키로 스테이지 스킵 가능!";
+    }
+    selectClass(selectedJob);
+
+    enemies = [];
+    projectiles = [];
+    particles = [];
+    slashEffects = [];
+    damageTexts = [];
+    charging = false;
+    chargeTime = 0;
+    attackCooldown = 0;
+    mouse.down = false;
+    for(const key in keys) keys[key] = false;
+
+    document.getElementById("mainMenu").style.display = "none";
+    gameState = "playing";
+    log(`📂 스테이지 ${stage}에서 이어서 시작합니다.`);
+    createRoom();
+}
+
+/* =========================================================
+   DEVICE SELECT & MOBILE TOUCH CONTROLS
+========================================================= */
+
+const touch = {
+    visible: false,
+    sig: "",
+    joy: { id: null, x: 0, y: 0, bx: 0, by: 0 },
+    atk: { id: null, dragged: false, cx: 0, cy: 0 }
+};
+
+const elGame = document.getElementById("game");
+const elTouchUI = document.getElementById("touchUI");
+const elJoyZone = document.getElementById("joyZone");
+const elJoyBase = document.getElementById("joyBase");
+const elJoyKnob = document.getElementById("joyKnob");
+const elBtnAttack = document.getElementById("btnAttack");
+const elAtkKnob = document.getElementById("atkKnob");
+const elBtnDodge = document.getElementById("btnDodge");
+const elBtnSpecial = document.getElementById("btnSpecial");
+const elWeaponBtns = document.getElementById("weaponBtns");
+
+function selectDevice(mode){
+    deviceMode = mode;
+    document.body.classList.toggle("mobile", mode === "mobile");
+    document.getElementById("deviceSelect").style.display = "none";
+    resetTouchInputs();
+    if(mode === "mobile") tryFullscreen();
+    fitStage();
+}
+
+function openDeviceSelect(){
+    if(gameState !== "menu") return;
+    document.getElementById("deviceSelect").style.display = "flex";
+}
+
+function tryFullscreen(){
+    try{
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if(!req || document.fullscreenElement) return;
+        const r = req.call(el);
+        Promise.resolve(r).then(() => {
+            if(screen.orientation && screen.orientation.lock){
+                return screen.orientation.lock("landscape");
+            }
+        }).catch(() => {});
+    }catch(e){}
+}
+
+(function initDeviceHint(){
+    const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    const rec = coarse ? "dev-mobile" : "dev-pc";
+    document.getElementById(rec).classList.add("selected");
+    document.getElementById("deviceHint").textContent =
+        coarse ? "📱 터치 기기가 감지되어 모바일을 추천해요." : "💻 컴퓨터 환경이 감지되어 컴퓨터를 추천해요.";
+})();
+
+function stagePoint(e){
+    const r = elGame.getBoundingClientRect();
+    const s = r.width / W;
+    return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s, s };
+}
+
+function autoAim(){
+    let best = null, bestD = 900;
+    for(const en of enemies){
+        if(en.hp <= 0) continue;
+        const d = Math.hypot(en.x - player.x, en.y - player.y);
+        if(d < bestD){ bestD = d; best = en; }
+    }
+    if(!best) return false;
+    mouse.x = W/2 + (best.x - player.x);
+    mouse.y = H/2 + (best.y - player.y);
+    updateAim();
+    return true;
+}
+
+function setAimDir(ax, ay){
+    mouse.x = W/2 + ax * 200;
+    mouse.y = H/2 + ay * 200;
+    updateAim();
+}
+
+function resetJoyVisual(){
+    elJoyBase.classList.remove("active");
+    elJoyBase.style.left = "";
+    elJoyBase.style.top = "";
+    elJoyKnob.style.transform = "";
+}
+
+function resetTouchInputs(){
+    touch.joy.id = null; touch.joy.x = 0; touch.joy.y = 0;
+    touch.atk.id = null; touch.atk.dragged = false;
+    resetJoyVisual();
+    elAtkKnob.style.transform = "";
+    elBtnAttack.classList.remove("pressed");
+    if(charging){ charging = false; chargeTime = 0; }
+    mouse.down = false;
+}
+
+/* --- 이동 조이스틱 (왼쪽 화면 어디든 터치하면 그 자리에 생성) --- */
+elJoyZone.addEventListener("pointerdown", e => {
+    if(touch.joy.id !== null) return;
+    e.preventDefault();
+    elJoyZone.setPointerCapture(e.pointerId);
+    touch.joy.id = e.pointerId;
+    const p = stagePoint(e);
+    touch.joy.bx = p.x; touch.joy.by = p.y;
+    elJoyBase.style.left = p.x + "px";
+    elJoyBase.style.top = p.y + "px";
+    elJoyBase.classList.add("active");
+});
+elJoyZone.addEventListener("pointermove", e => {
+    if(e.pointerId !== touch.joy.id) return;
+    const p = stagePoint(e);
+    const R = 70;
+    const vx = p.x - touch.joy.bx, vy = p.y - touch.joy.by;
+    const len = Math.hypot(vx, vy);
+    const k = len > R ? R / len : 1;
+    touch.joy.x = (vx * k) / R;
+    touch.joy.y = (vy * k) / R;
+    elJoyKnob.style.transform = `translate(${vx * k}px, ${vy * k}px)`;
+});
+function endJoy(e){
+    if(e.pointerId !== touch.joy.id) return;
+    touch.joy.id = null; touch.joy.x = 0; touch.joy.y = 0;
+    resetJoyVisual();
+}
+elJoyZone.addEventListener("pointerup", endJoy);
+elJoyZone.addEventListener("pointercancel", endJoy);
+
+/* --- 공격 버튼: 누르면 차징, 드래그로 조준, 떼면 공격 (탭=자동 조준) --- */
+elBtnAttack.addEventListener("pointerdown", e => {
+    if(gameState !== "playing" || touch.atk.id !== null) return;
+    e.preventDefault();
+    elBtnAttack.setPointerCapture(e.pointerId);
+    touch.atk.id = e.pointerId;
+    touch.atk.dragged = false;
+    const r = elBtnAttack.getBoundingClientRect();
+    touch.atk.cx = r.left + r.width / 2;
+    touch.atk.cy = r.top + r.height / 2;
+    elBtnAttack.classList.add("pressed");
+
+    autoAim();
+    if(weapons[currentWeapon].type !== "shotgun"){
+        mouse.down = true;
+        startAttack();
+    }
+});
+elBtnAttack.addEventListener("pointermove", e => {
+    if(e.pointerId !== touch.atk.id) return;
+    const s = elGame.getBoundingClientRect().width / W;
+    const vx = (e.clientX - touch.atk.cx) / s;
+    const vy = (e.clientY - touch.atk.cy) / s;
+    const len = Math.hypot(vx, vy);
+    const k = len > 55 ? 55 / len : 1;
+    elAtkKnob.style.transform = `translate(${vx * k}px, ${vy * k}px)`;
+    if(len > 22){
+        touch.atk.dragged = true;
+        setAimDir(vx / len, vy / len);
+    }
+});
+function endAttack(e, fire){
+    if(e.pointerId !== touch.atk.id) return;
+    touch.atk.id = null;
+    elBtnAttack.classList.remove("pressed");
+    elAtkKnob.style.transform = "";
+    mouse.down = false;
+    if(gameState !== "playing"){ charging = false; return; }
+    if(!touch.atk.dragged) autoAim();
+    if(!fire){ charging = false; chargeTime = 0; return; }
+    if(weapons[currentWeapon].type === "shotgun") startAttack();
+    else if(charging) releaseAttack();
+}
+elBtnAttack.addEventListener("pointerup", e => endAttack(e, true));
+elBtnAttack.addEventListener("pointercancel", e => endAttack(e, false));
+
+/* --- 회피 / 특수기 --- */
+elBtnDodge.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    elBtnDodge.classList.add("pressed");
+    dodge();
+});
+elBtnSpecial.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    elBtnSpecial.classList.add("pressed");
+    useSpecial();
+});
+for(const b of [elBtnDodge, elBtnSpecial]){
+    b.addEventListener("pointerup", () => b.classList.remove("pressed"));
+    b.addEventListener("pointercancel", () => b.classList.remove("pressed"));
+    b.addEventListener("pointerleave", () => b.classList.remove("pressed"));
+}
+
+/* --- 무기 교체 버튼 (해금된 무기만 표시) --- */
+function syncMobileUI(){
+    const show = deviceMode === "mobile" && gameState === "playing";
+    if(show !== touch.visible){
+        touch.visible = show;
+        elTouchUI.style.display = show ? "block" : "none";
+        if(!show) resetTouchInputs();
+    }
+    if(!show) return;
+
+    const list = Object.keys(weapons).filter(k => weapons[k].unlocked);
+    const sig = list.join(",") + "|" + currentWeapon;
+    if(sig !== touch.sig){
+        touch.sig = sig;
+        elWeaponBtns.innerHTML = "";
+        for(const k of list){
+            const b = document.createElement("div");
+            b.className = "wbtn" + (k === currentWeapon ? " on" : "");
+            b.textContent = weapons[k].name.split(" ")[0];
+            b.addEventListener("pointerdown", ev => { ev.preventDefault(); equip(k); });
+            elWeaponBtns.appendChild(b);
+        }
+    }
+
+    elBtnDodge.style.opacity = player.dodgeCooldown > 0 ? 0.4 : 1;
+    elBtnSpecial.classList.toggle("ready", player.skillDamage >= player.skillMax);
+}
+
+updateUI();
+loop();
+initSaveSystem();
+
+</script>
+
+</body>
+</html>
