@@ -2139,7 +2139,7 @@ function drawSlashEffects(){
         else if(s.burn) rgb = "255,150,70";
 
         // 1) 초승달 모양 잔상 (꼬리는 얇고 머리는 두껍게)
-        const N = 28;
+        const N = 14;
         for(let i = 0; i < N; i++){
             const f0 = i / N, f1 = (i + 1) / N;
             const a0 = tail + (head - tail) * f0;
@@ -2156,15 +2156,22 @@ function drawSlashEffects(){
             ctx.fill();
         }
 
-        // 2) 바깥쪽 날카로운 엣지 라인
-        ctx.shadowBlur = 14;
-        ctx.shadowColor = `rgba(${rgb},1)`;
-        for(let i = 0; i < N; i++){
-            const f0 = i / N, f1 = (i + 1) / N;
-            ctx.strokeStyle = `rgba(255,255,255,${(fade * Math.pow(f1, 1.4)).toFixed(3)})`;
-            ctx.lineWidth = 1.5 + 3.5 * f1;
+        // 2) 바깥쪽 날카로운 엣지 라인 (shadowBlur 대신 굵은 반투명 선으로 빛 번짐 표현 → 훨씬 가벼움)
+        const M = 7;
+        for(let i = 0; i < M; i++){
+            const f0 = i / M, f1 = (i + 1) / M;
+            const ea0 = tail + (head - tail) * f0;
+            const ea1 = tail + (head - tail) * f1;
+            const ea = fade * Math.pow(f1, 1.4);
+            ctx.lineWidth = 8 + 8 * f1;
+            ctx.strokeStyle = `rgba(${rgb},${(ea * 0.25).toFixed(3)})`;
             ctx.beginPath();
-            ctx.arc(cx, cy, R, tail + (head - tail) * f0, tail + (head - tail) * f1, delta < 0);
+            ctx.arc(cx, cy, R, ea0, ea1, delta < 0);
+            ctx.stroke();
+            ctx.lineWidth = 1.5 + 3.5 * f1;
+            ctx.strokeStyle = `rgba(255,255,255,${ea.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, R, ea0, ea1, delta < 0);
             ctx.stroke();
         }
 
